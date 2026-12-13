@@ -24,10 +24,7 @@ enum ReferrerPolicyToken {
   strictOriginWhenCrossOrigin('strict-origin-when-cross-origin'),
 
   /// Will set the Referrer-Policy Header to: `unsafe-url`
-  unsafeUrl('unsafe-url'),
-
-  /// Will set the Referrer-Policy Header to: `no-referrer-when-downgrade`
-  emptyString('');
+  unsafeUrl('unsafe-url');
 
   final String token;
   const ReferrerPolicyToken(this.token);
@@ -55,12 +52,20 @@ Middleware referrerPolicy({
     ReferrerPolicyToken.noReferrer,
   ],
 }) {
-  final args = [
-    for (final policy in policies)
-      policy == ReferrerPolicyToken.emptyString
-          ? ReferrerPolicyToken.noReferrerWhenDowngrade.token
-          : policy.token,
-  ];
+  if (policies.isEmpty) {
+    throw ArgumentError('Referrer-Policy received no policy tokens');
+  }
+
+  final tokensSeen = <ReferrerPolicyToken>{};
+  final args = <String>[];
+  for (final policy in policies) {
+    if (!tokensSeen.add(policy)) {
+      throw ArgumentError(
+        'Referrer-Policy received a duplicate policy token "${policy.token}"',
+      );
+    }
+    args.add(policy.token);
+  }
   return (innerHandler) {
     return (request) async {
       final response = await innerHandler(request);

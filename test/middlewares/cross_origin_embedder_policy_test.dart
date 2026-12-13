@@ -11,23 +11,24 @@ void main() {
       CrossOriginEmbedderPolicyOptions.credentialLess.option,
       'credentialless',
     );
+    expect(CrossOriginEmbedderPolicyOptions.unsafeNone.option, 'unsafe-none');
   });
   test(
     "Should add the 'Cross-Origin-Embedder-Policy:require-corp' Header",
-    () async => testCrossOriginEmbedderPolicy(
+    () => testCrossOriginEmbedderPolicy(
       CrossOriginEmbedderPolicyOptions.requireCorp,
     ),
   );
   test(
     "Should add the 'Cross-Origin-Embedder-Policy:credetialless' Header",
-    () async => testCrossOriginEmbedderPolicy(
+    () => testCrossOriginEmbedderPolicy(
       CrossOriginEmbedderPolicyOptions.credentialLess,
     ),
   );
 
   test(
     "Should add the 'Cross-Origin-Embedder-Policy:unsafe-none' Header",
-    () async => testCrossOriginEmbedderPolicy(
+    () => testCrossOriginEmbedderPolicy(
       CrossOriginEmbedderPolicyOptions.unsafeNone,
     ),
   );

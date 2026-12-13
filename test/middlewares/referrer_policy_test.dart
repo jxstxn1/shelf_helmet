@@ -23,7 +23,6 @@ void main() {
       'strict-origin-when-cross-origin',
     );
     expect(ReferrerPolicyToken.unsafeUrl.token, 'unsafe-url');
-    expect(ReferrerPolicyToken.emptyString.token, '');
   });
   test("Should add the 'Referrer-Policy:no-referrer' Header", () async {
     final handler = const Pipeline().addMiddleware(referrerPolicy()).addHandler(
@@ -220,35 +219,6 @@ void main() {
     expect(response.headers, containsPair('content-type', 'application/json'));
   });
 
-  test("Should add the 'Referrer-Policy:no-referrer-when-downgrade' Header",
-      () async {
-    final handler = const Pipeline()
-        .addMiddleware(
-          referrerPolicy(
-            policies: [ReferrerPolicyToken.noReferrerWhenDowngrade],
-          ),
-        )
-        .addHandler(
-          (req) => syncHandler(
-            req,
-            headers: {'content-type': 'application/json'},
-          ),
-        );
-
-    final response = await makeRequest(
-      handler,
-      uri: clientUri,
-      method: 'GET',
-    );
-
-    expect(response.statusCode, 200);
-    expect(
-      response.headers,
-      containsPair('referrer-policy', 'no-referrer-when-downgrade'),
-    );
-    expect(response.headers, containsPair('content-type', 'application/json'));
-  });
-
   test(
       "Should add the 'Referrer-Policy:no-referrer-when-downgrade,same-origin' Header",
       () async {
@@ -283,5 +253,36 @@ void main() {
       ),
     );
     expect(response.headers, containsPair('content-type', 'application/json'));
+  });
+
+  test('Should throw when no policy tokens are provided', () {
+    expect(
+      () => referrerPolicy(policies: []),
+      throwsA(
+        isA<ArgumentError>().having(
+          (e) => e.message,
+          'message',
+          'Referrer-Policy received no policy tokens',
+        ),
+      ),
+    );
+  });
+
+  test('Should throw when duplicate policy tokens are provided', () {
+    expect(
+      () => referrerPolicy(
+        policies: [
+          ReferrerPolicyToken.noReferrer,
+          ReferrerPolicyToken.noReferrer,
+        ],
+      ),
+      throwsA(
+        isA<ArgumentError>().having(
+          (e) => e.message,
+          'message',
+          'Referrer-Policy received a duplicate policy token "no-referrer"',
+        ),
+      ),
+    );
   });
 }

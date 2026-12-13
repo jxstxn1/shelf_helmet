@@ -2,6 +2,18 @@ import 'package:shelf/shelf.dart';
 
 typedef Directive = Map<String, List<String>?>;
 
+const Set<String> _shouldBeQuotedValues = {
+  'none',
+  'self',
+  'strict-dynamic',
+  'report-sample',
+  'inline-speculation-rules',
+  'unsafe-inline',
+  'unsafe-eval',
+  'unsafe-hashes',
+  'wasm-unsafe-eval',
+};
+
 extension CSPExtensions on String {
   /// Replaces all Uppercase letters with an dash and lowercase letter.
   String dashify() {
@@ -10,14 +22,23 @@ extension CSPExtensions on String {
     });
   }
 
-  /// Validates the given string to be a valid CSP directive.
+  /// Validates the given string to be a valid CSP directive value.
   bool isDirectiveValueInvalid() {
     return contains(RegExp(';|,'));
   }
 
-  /// Validates the given string to be a valid CSP directive.
+  /// Returns true if the directive value entry should be quoted (e.g. `'self'`).
+  bool shouldBeQuoted() {
+    return _shouldBeQuotedValues.contains(this) ||
+        startsWith('nonce-') ||
+        startsWith('sha256-') ||
+        startsWith('sha384-') ||
+        startsWith('sha512-');
+  }
+
+  /// Validates the given string to be a valid CSP directive name.
   bool isDirectiveNameInvalid() {
-    return contains(RegExp("[^a-zA-Z0-9-]"));
+    return !RegExp(r'^[a-z](?:[a-zA-Z0-9-]*[a-zA-Z0-9])?$').hasMatch(this);
   }
 }
 
@@ -61,20 +82,20 @@ class ContentSecurityPolicyOptions {
           dangerouslyDisableDefaultSrc: true,
         );
 
-  /// Default CSP policy directives.
-  static const Map<String, List<String>?> getDefaultDirectives = {
-    'default-src': ["'self'"],
-    'base-uri': ["'self'"],
-    'font-src': ["'self'", 'https:', 'data:'],
-    'form-action': ["'self'"],
-    'frame-ancestors': ["'self'"],
-    'img-src': ["'self'", 'data:'],
-    'object-src': ["'none'"],
-    'script-src': ["'self'"],
-    'script-src-attr': ["'none'"],
-    'style-src': ["'self'", 'https:', "'unsafe-inline'"],
-    'upgrade-insecure-requests': [],
-  };
+  /// Returns a deep copy of the default CSP policy directives.
+  static Map<String, List<String>?> get getDefaultDirectives => {
+        'default-src': ["'self'"],
+        'base-uri': ["'self'"],
+        'font-src': ["'self'", 'https:', 'data:'],
+        'form-action': ["'self'"],
+        'frame-ancestors': ["'self'"],
+        'img-src': ["'self'", 'data:'],
+        'object-src': ["'none'"],
+        'script-src': ["'self'"],
+        'script-src-attr': ["'none'"],
+        'style-src': ["'self'", 'https:', "'unsafe-inline'"],
+        'upgrade-insecure-requests': [],
+      };
 
   final bool dangerouslyDisableDefaultSrc;
   final bool useDefaults;
@@ -160,15 +181,17 @@ Middleware contentSecurityPolicy({
   ContentSecurityPolicyOptions options =
       const ContentSecurityPolicyOptions.useDefaults(),
 }) {
+  final headerName = options.reportOnly
+      ? 'Content-Security-Policy-Report-Only'
+      : 'Content-Security-Policy';
+  final headerValue = getHeaderValue(_normalizeDirectives(options));
+
   return (innerHandler) {
     return (request) async {
       final response = await innerHandler(request);
       return response.change(
         headers: {
-          options.reportOnly
-                  ? 'Content-Security-Policy-Report-Only'
-                  : 'Content-Security-Policy':
-              getHeaderValue(_normalizeDirectives(options)),
+          headerName: headerValue,
         },
       );
     };
@@ -202,7 +225,7 @@ Directive _normalizeDirectives(ContentSecurityPolicyOptions options) {
 
   for (final rawDirective in rawDirectives.entries) {
     final rawDirectiveName = rawDirective.key;
-    if (rawDirectiveName.isEmpty || rawDirectiveName.isDirectiveNameInvalid()) {
+    if (rawDirectiveName.isDirectiveNameInvalid()) {
       throw ArgumentError(
         'Content-Security-Policy received an invalid directive name: $rawDirectiveName',
       );
@@ -235,6 +258,11 @@ Directive _normalizeDirectives(ContentSecurityPolicyOptions options) {
       if (value.isDirectiveValueInvalid()) {
         throw ArgumentError(
           'Content-Security-Policy received an invalid directive value for $directiveName: $value',
+        );
+      }
+      if (value.shouldBeQuoted()) {
+        throw ArgumentError(
+          'Content-Security-Policy received an invalid directive value for "$directiveName". "$value" should be quoted',
         );
       }
     }

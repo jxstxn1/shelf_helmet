@@ -14,7 +14,7 @@ import 'package:shelf/shelf.dart';
 ///
 /// .addMiddleware(strictTransportSecurity())
 ///
-/// // Sets "Strict-Transport-Security: max-age=15552000; includeSubDomains"
+/// // Sets "Strict-Transport-Security: max-age=31536000; includeSubDomains"
 /// ```
 ///
 /// Note that the max age must be in seconds.
@@ -26,7 +26,11 @@ import 'package:shelf/shelf.dart';
 /// ```dart
 /// import 'package:shelf_helmet/shelf_helmet.dart';
 ///
-/// .addMiddleware(strictTransportSecurity(includeSubDomains: false))
+/// .addMiddleware(
+///   strictTransportSecurity(
+///     options: const StrictTransportSecurityOptions(includeSubDomains: false),
+///   ),
+/// )
 /// ```
 ///
 /// Some browsers let you submit your site's HSTS to be baked into the browser.
@@ -37,10 +41,12 @@ import 'package:shelf/shelf.dart';
 /// import 'package:shelf_helmet/shelf_helmet.dart';
 ///
 /// .addMiddleware(
-///     strictTransportSecurity(
-///         maxAge: const Duration(days: 365), // Must be at least 1 year to be approved
-///         preload: true
+///   strictTransportSecurity(
+///     options: const StrictTransportSecurityOptions(
+///       maxAge: Duration(days: 365), // Must be at least 1 year to be approved
+///       preload: true,
 ///     ),
+///   ),
 /// )
 /// ```
 ///
@@ -51,6 +57,12 @@ Middleware strictTransportSecurity({
   StrictTransportSecurityOptions options =
       const StrictTransportSecurityOptions(),
 }) {
+  if (options.maxAge < Duration.zero ||
+      options.maxAge > StrictTransportSecurityOptions.maxMaxAge) {
+    throw ArgumentError(
+      'Strict-Transport-Security: ${options.maxAge.inSeconds} is not a valid value for maxAge. Choose a duration between 0 and ${StrictTransportSecurityOptions.maxMaxAge.inSeconds} seconds.',
+    );
+  }
   final List<String> args = [
     'max-age=${options.maxAge.inSeconds}',
     if (options.includeSubDomains) 'includeSubDomains',
@@ -70,6 +82,9 @@ Middleware strictTransportSecurity({
 }
 
 class StrictTransportSecurityOptions {
+  /// Maximum allowed `maxAge` (~100 years, or 36500 days).
+  static const Duration maxMaxAge = Duration(days: 36500);
+
   final Duration maxAge;
   final bool includeSubDomains;
   final bool preload;

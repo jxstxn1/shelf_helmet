@@ -48,7 +48,7 @@ Cross-Origin-Opener-Policy: same-origin
 Cross-Origin-Resource-Policy: same-origin
 Origin-Agent-Cluster: ?1
 Referrer-Policy: no-referrer
-Strict-Transport-Security: max-age=15552000; includeSubDomains
+Strict-Transport-Security: max-age=31536000; includeSubDomains
 X-Content-Type-Options: nosniff
 X-DNS-Prefetch-Control: off
 X-Download-Options: noopen
@@ -94,7 +94,7 @@ The top-level `helmet` function is a wrapper around 13 smaller middlewares.
 
 In other words, these two code snippets are equivalent:
 
-```js
+```dart
 import 'package:shelf_helmet/shelf_helmet.dart';
 
 // ...
@@ -102,7 +102,7 @@ import 'package:shelf_helmet/shelf_helmet.dart';
 .addMiddleware(helmet())
 ```
 
-```js
+```dart
 import 'package:shelf_helmet/shelf_helmet.dart';
 
 // ...
@@ -146,7 +146,7 @@ Most of the middlewares have options, which are documented in more detail below.
 ```dart
 // Includes all 13 middlewares, setting an option for `XFrameOptions`
 .addMiddleware(
-  helmet(options: HelmetOptions(xFrameOptionsToken: XFrameOptionsAction.deny)),
+  helmet(options: HelmetOptions(xFrameOptionsToken: XFrameOptions.deny)),
 );
 ```
 
@@ -205,7 +205,9 @@ These directives are merged into a default policy, which you can disable by sett
 );
 ```
 
-You can also get the default directives object with `ContentSecurityPolicy.getDefaultDirectives`.`.
+You can also get a deep copy of the default directives map with `ContentSecurityPolicyOptions.getDefaultDirectives`.
+
+Directive values that represent CSP keywords or hashes/nonces (such as `self`, `none`, `unsafe-inline`, `nonce-...`, `sha256-...`) must be quoted (e.g. `'self'`), otherwise an `ArgumentError` is thrown.
 
 Examples:
 
@@ -297,13 +299,14 @@ import 'package:shelf_helmet/shelf_helmet.dart'
 .addMiddleware(
     helmet(
       options: HelmetOptions(
+        enableCrossOriginEmbedderPolicy: true,
         coepOptions: CrossOriginEmbedderPolicyOptions.credentialLess,
       ),
-    );
+    ),
 );
 ```
 
-You can install this module separately as `crossEmbedderPolicy`.
+You can install this module separately as `crossOriginEmbedderPolicy`.
 
 ## crossOriginOpenerPolicy()
 
@@ -324,7 +327,14 @@ Example usage with Helmet:
 // Sets "Cross-Origin-Opener-Policy: same-origin-allow-popups"
 .addMiddleware(helmet(
     options: const HelmetOptions(
-        coop: CrossOriginOpenerPolicyOptions.sameOriginAllowPopups,
+        coopOptions: CrossOriginOpenerPolicyOptions.sameOriginAllowPopUps,
+    ),
+));
+
+// Sets "Cross-Origin-Opener-Policy: noopener-allow-popups"
+.addMiddleware(helmet(
+    options: const HelmetOptions(
+        coopOptions: CrossOriginOpenerPolicyOptions.noopenerAllowPopups,
     ),
 ));
 ```
@@ -343,16 +353,16 @@ Cross-Origin-Resource-Policy: same-origin
 
 Example usage with Helmet:
 
-```js
+```dart
 // Uses the default Helmet options and adds the `crossOriginResourcePolicy` middleware.
 
 // Sets "Cross-Origin-Resource-Policy: same-origin"
-app.use(helmet());
+.addMiddleware(helmet());
 
 // Sets "Cross-Origin-Resource-Policy: same-site"
 .addMiddleware(helmet(
     options: const HelmetOptions(
-        corpOptions: CrossOriginCrossOriginResourcePolicyOptions.sameSite,
+        corpOptions: CrossOriginResourcePolicyOptions.sameSite,
     ),
 ));
 ```
@@ -411,7 +421,7 @@ You can install this module separately as `referrerPolicy`.
 Default:
 
 ```http
-Strict-Transport-Security: max-age=15552000; includeSubDomains
+Strict-Transport-Security: max-age=31536000; includeSubDomains
 ```
 
 This middleware adds the `Strict-Transport-Security` header to the response.
@@ -421,27 +431,31 @@ Note that the header won't tell users on HTTP to _switch_ to HTTPS,
 it will just tell HTTPS users to stick around.
 You can enforce HTTPS with the [shelf-enforces-ssl](https://pub.dev/packages/shelf_enforces_ssl) package.
 
-This will set the Strict Transport Security header, telling browsers to visit by HTTPS for the next 180 days:
+This will set the Strict Transport Security header, telling browsers to visit by HTTPS for the next 365 days:
 
 ```dart
 import 'package:shelf_helmet/shelf_helmet.dart';
 
 .addMiddleware(strictTransportSecurity())
 
-// Sets "Strict-Transport-Security: max-age=15552000; includeSubDomains"
+// Sets "Strict-Transport-Security: max-age=31536000; includeSubDomains"
 ```
 
-Note that the max age must be in seconds.
+Note that `maxAge` must be between `Duration.zero` and `Duration(days: 36500)` (~100 years).
 
 The `includeSubDomains` directive is present by default.
 If this header is set on _example.com_, supported browsers will also use HTTPS on _my-subdomain.example.com_.
 
-You can disable this:  
+You can disable this:
 
 ```dart
 import 'package:shelf_helmet/shelf_helmet.dart';
 
-.addMiddleware(strictTransportSecurity(includeSubDomains: false))
+.addMiddleware(
+  strictTransportSecurity(
+    options: const StrictTransportSecurityOptions(includeSubDomains: false),
+  ),
+)
 ```
 
 Some browsers let you submit your site's HSTS to be baked into the browser.
@@ -452,10 +466,12 @@ You can check your eligibility and submit your site at [hstspreload.org](https:/
 import 'package:shelf_helmet/shelf_helmet.dart';
 
 .addMiddleware(
-    strictTransportSecurity(
-        maxAge: const Duration(days: 365), // Must be at least 1 year to be approved
-        preload: true
+  strictTransportSecurity(
+    options: const StrictTransportSecurityOptions(
+      maxAge: Duration(days: 365), // Must be at least 1 year to be approved
+      preload: true,
     ),
+  ),
 )
 ```
 
@@ -517,11 +533,11 @@ Usage:
 ```dart
 import 'package:shelf_helmet/shelf_helmet.dart'
 
-//Set X-DNS-Prefetch-Control: off
-.addMiddleware(xDownloadOptions())
+// Sets X-DNS-Prefetch-Control: off
+.addMiddleware(xDnsPrefetchControl())
 
-//Set X-DNS-Prefetch-Control: on
-.addMiddleware(xDownloadOptions(allow: true))
+// Sets X-DNS-Prefetch-Control: on
+.addMiddleware(xDnsPrefetchControl(allow: true))
 ```
 
 You can install this module separately as `xDnsPrefetchControl`.
@@ -576,12 +592,12 @@ Usage:
 ```dart
 import 'package:shelf_helmet/shelf_helmet.dart'
 
-// Sets X-Frame-Options: sameorigin
-.addMiddleware(xPermittedCrossDomainPolies());
+// Sets X-Frame-Options: SAMEORIGIN
+.addMiddleware(xFrameOptions());
 
 // You can use any of the following values:
-.addMiddleware(xPermittedCrossDomainPolies(permittedPolicie: PermittedPolicies.deny));
-.addMiddleware(xPermittedCrossDomainPolies(permittedPolicie: PermittedPolicies.sameorigin));
+.addMiddleware(xFrameOptions(xFrameOption: XFrameOptions.deny));
+.addMiddleware(xFrameOptions(xFrameOption: XFrameOptions.sameorigin));
 ```
 
 ## xPermittedCrossDomainPolicies(options)
@@ -603,13 +619,13 @@ Usage:
 import 'package:shelf_helmet/shelf_helmet.dart'
 
 // Sets X-Permitted-Cross-Domain-Policies: none
-.addMiddleware(xPermittedCrossDomainPolies());
+.addMiddleware(xPermittedCrossDomainPolicies());
 
 // You can use any of the following values:
-.addMiddleware(xPermittedCrossDomainPolies(permittedPolicie: PermittedPolicies.none));
-.addMiddleware(xPermittedCrossDomainPolies(permittedPolicie: PermittedPolicies.masterOnly));
-.addMiddleware(xPermittedCrossDomainPolies(permittedPolicie: PermittedPolicies.byContentType));
-.addMiddleware(xPermittedCrossDomainPolies(permittedPolicie: PermittedPolicies.all));
+.addMiddleware(xPermittedCrossDomainPolicies(permittedPolicy: PermittedPolicies.none));
+.addMiddleware(xPermittedCrossDomainPolicies(permittedPolicy: PermittedPolicies.masterOnly));
+.addMiddleware(xPermittedCrossDomainPolicies(permittedPolicy: PermittedPolicies.byContentType));
+.addMiddleware(xPermittedCrossDomainPolicies(permittedPolicy: PermittedPolicies.all));
 ```
 
 The `by-ftp-type` is not currently supported. Please open an issue or pull request if you desire this feature!
@@ -659,5 +675,3 @@ import 'package:shelf_helmet/shelf_helmet.dart'
 ```
 
 You can install this module separately as `xXssProtection`.
-
-</details>

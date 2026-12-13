@@ -3,6 +3,7 @@ import 'package:shelf/shelf.dart';
 enum CrossOriginOpenerPolicyOptions {
   sameOrigin('same-origin'),
   sameOriginAllowPopUps('same-origin-allow-popups'),
+  noopenerAllowPopups('noopener-allow-popups'),
   unsafeNone('unsafe-none');
 
   final String option;
@@ -22,6 +23,11 @@ enum CrossOriginOpenerPolicyOptions {
 /// // Sets "Cross-Origin-Opener-Policy: same-origin-allow-popups"
 /// .addMiddleware(crossOriginOpenerPolicy(
 ///   policy: CrossOriginOpenerPolicyOptions.sameOriginAllowPopUps
+/// ));
+///
+/// // Sets "Cross-Origin-Opener-Policy: noopener-allow-popups"
+/// .addMiddleware(crossOriginOpenerPolicy(
+///   policy: CrossOriginOpenerPolicyOptions.noopenerAllowPopups
 /// ));
 ///
 /// // Sets "Cross-Origin-Opener-Policy: unsafe-none"

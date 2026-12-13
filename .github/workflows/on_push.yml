@@ -4,7 +4,7 @@ jobs:
   check_pana_score:
     uses: VeryGoodOpenSource/very_good_workflows/.github/workflows/pana.yml@v1
     with:
-      min_score: 130
+      min_score: 160
   build:
       uses: VeryGoodOpenSource/very_good_workflows/.github/workflows/dart_package.yml@v1
       with:

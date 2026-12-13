@@ -1,7 +1,7 @@
-/// Support for doing something awesome.
+/// A port of the NodeJS helmet package to Dart.
 ///
-/// More dartdocs go here.
-library shelf_helmet;
+/// Helps you secure your Dart Shelf/Frog apps by setting various HTTP headers.
+library;
 
 export 'src/middlewares/content_security_policy.dart';
 export 'src/middlewares/cross_origin_embedder_policy.dart';
